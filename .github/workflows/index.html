@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Keuangan</title>
+
+  <!-- Supabase JS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* Simple Month Filter */
+    .month-filter {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .month-nav-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: var(--card);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+      color: var(--primary);
+      font-size: 1.2rem;
+      transition: all 0.2s;
+    }
+
+    .month-nav-btn:hover {
+      background: var(--primary);
+      color: white;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(37,99,235,.2);
+    }
+
+    .month-nav-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      background: #e5e7eb;
+      color: #9ca3af;
+    }
+
+    .month-nav-btn:disabled:hover {
+      transform: none;
+      background: #e5e7eb;
+      color: #9ca3af;
+    }
+
+    .current-month {
+      background: var(--primary);
+      color: white;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-weight: 500;
+      font-size: 1rem;
+      min-width: 160px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(37,99,235,.2);
+    }
+
+    /* Summary Layout */
+    .summary {
+      margin-bottom: 24px;
+    }
+
+    .saldo-card {
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(37,99,235,.3);
+      margin-bottom: 16px;
+    }
+
+    .saldo-card .label {
+      color: #dbeafe;
+      font-size: .85rem;
+    }
+
+    .saldo-card .value {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .summary-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .summary-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .summary-item {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 6px 16px rgba(0,0,0,.04);
+    }
+
+    .summary-item .label {
+      font-size: .85rem;
+      color: var(--muted);
+    }
+
+    .summary-item .value {
+      font-weight: 600;
+    }
+
+    .income { color: #16a34a; }
+    .expense { color: #dc2626; }
+
+    /* Transaction Cards */
+    .card {
+      margin-top: 24px;
+    }
+    
+    .card h3 {
+      margin-bottom: 16px;
+      font-size: 1.1rem;
+    }
+
+    .tx-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .tx-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 6px 16px rgba(0,0,0,.04);
+      border-left: 5px solid transparent;
+      transition: transform 0.2s;
+    }
+
+    .tx-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,.08);
+    }
+
+    .tx-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tx-title {
+      font-weight: 500;
+    }
+
+    .tx-meta {
+      font-size: .8rem;
+      color: var(--muted);
+    }
+
+    .tx-amount {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .tx-income {
+      border-color: #16a34a;
+    }
+
+    .tx-income .tx-amount {
+      color: #16a34a;
+    }
+
+    .tx-expense {
+      border-color: #dc2626;
+    }
+
+    .tx-expense .tx-amount {
+      color: #dc2626;
+    }
+
+    /* Loading, Error, and Empty States */
+    .loading, .error, .empty-state {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 32px;
+      text-align: center;
+      color: var(--muted);
+      font-style: italic;
+      margin: 20px 0;
+    }
+
+    .loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid #e5e7eb;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error {
+      color: #dc2626;
+      background: #fee2e2;
+    }
+
+    .empty-state {
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Dashboard Keuangan Pribadi</h1>
+    <div class="subtitle">Catatan keuangan sederhana</div>
+
+    <!-- Simple Month Filter -->
+    <div class="month-filter">
+      <button class="month-nav-btn" id="prevMonth" aria-label="Bulan sebelumnya">
+        ←
+      </button>
+      
+      <div class="current-month" id="currentMonth">
+        Memuat...
+      </div>
+      
+      <button class="month-nav-btn" id="nextMonth" aria-label="Bulan berikutnya">
+        →
+      </button>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary">
+      <div class="saldo-card">
+        <div class="label">Saldo Saat Ini</div>
+        <div class="value" id="saldo">Rp 0</div>
+      </div>
+
+      <div class="summary-list">
+        <div class="summary-item">
+          <div class="label">Total Pemasukan</div>
+          <div class="value income" id="pemasukan">Rp 0</div>
+        </div>
+        <div class="summary-item">
+          <div class="label">Total Pengeluaran</div>
+          <div class="value expense" id="pengeluaran">Rp 0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transaction Cards -->
+    <div class="card">
+      <h3>Transaksi Terbaru</h3>
+      <div class="tx-list" id="transaksi">
+        <!-- Loading state awal -->
+        <div class="loading">
+          <div class="spinner"></div>
+          <div>Memuat transaksi...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Info Footer -->
+    <div style="text-align: center; margin-top: 32px; color: var(--muted); font-size: 0.85rem;">
+      <p>Dashboard Keuangan Sederhana • Data disimpan di Supabase</p>
+      <p style="margin-top: 8px; font-size: 0.75rem; opacity: 0.7;">
+        Gunakan untuk data tidak sensitif saja
+      </p>
+    </div>
+  </div>
+
+  <script>
+    /* =============================
+       KONFIGURASI SUPABASE
+       ⚠️ Untuk data tidak sensitif saja!
+    ============================== */
+    const SUPABASE_URL = 'https://pfichwnfffjzibusofao.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBmaWNod25mZmZqemlidXNvZmFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU4MzE0NjIsImV4cCI6MjA4MTQwNzQ2Mn0.Hp9nGeQEiNXnKoPkeSY2Qoey0HP2Er0E4TbwBe_y64c';
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    /* =============================
+       VARIABEL GLOBAL
+    ============================== */
+    let currentDate = new Date();
+    let selectedMonth = null;
+
+    /* =============================
+       FUNGSI UTILITAS
+    ============================== */
+    function formatDate(dateStr) {
+      const safe = dateStr.length === 10 ? dateStr + 'T00:00:00' : dateStr;
+      const d = new Date(safe);
+      
+      if (isNaN(d.getTime())) return 'Tanggal tidak valid';
+      
+      return d.toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function formatCurrency(amount) {
+      return 'Rp ' + amount.toLocaleString('id-ID');
+    }
+
+    function getMonthRange(date) {
+      const start = new Date(date.getFullYear(), date.getMonth(), 1);
+      const end = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+      
+      return {
+        start: start.toISOString().slice(0, 10),
+        end: end.toISOString().slice(0, 10),
+        display: date.toLocaleDateString('id-ID', { 
+          month: 'long', 
+          year: 'numeric' 
+        })
+      };
+    }
+
+    /* =============================
+       FUNGSI LOAD DATA
+    ============================== */
+    async function loadData() {
+      const container = document.getElementById('transaksi');
+      container.innerHTML = '<div class="loading"><div class="spinner"></div><div>Memuat transaksi...</div></div>';
+
+      try {
+        let query = supabaseClient
+          .from('transaksi')
+          .select('*');
+
+        if (selectedMonth) {
+          query = query
+            .gte('tanggal', selectedMonth.start + 'T00:00:00')
+            .lt('tanggal', selectedMonth.end + 'T00:00:00');
+        }
+
+        const { data, error } = await query.order('tanggal', { ascending: false });
+
+        if (error) throw error;
+
+        container.innerHTML = '';
+        
+        let pemasukan = 0;
+        let pengeluaran = 0;
+
+        if (!data || data.length === 0) {
+          container.innerHTML = '<div class="empty-state">Tidak ada transaksi untuk bulan ini</div>';
+        } else {
+          data.forEach(row => {
+            const jumlah = Number(row.jumlah) || 0;
+            const jenis = (row.jenis || '').toLowerCase().trim();
+
+            if (jenis === 'pemasukan') pemasukan += jumlah;
+            if (jenis === 'pengeluaran') pengeluaran += jumlah;
+
+            const card = document.createElement('div');
+            card.className = `tx-card ${jenis === 'pemasukan' ? 'tx-income' : 'tx-expense'}`;
+            card.innerHTML = `
+              <div class="tx-left">
+                <div class="tx-title">${row.keterangan || '-'}</div>
+                <div class="tx-meta">${formatDate(row.tanggal)} • ${row.kategori || '-'}</div>
+              </div>
+              <div class="tx-amount">
+                ${jenis === 'pemasukan' ? '+' : '-'}${formatCurrency(jumlah)}
+              </div>
+            `;
+            container.appendChild(card);
+          });
+        }
+
+        document.getElementById('pemasukan').innerText = formatCurrency(pemasukan);
+        document.getElementById('pengeluaran').innerText = formatCurrency(pengeluaran);
+        document.getElementById('saldo').innerText = formatCurrency(pemasukan - pengeluaran);
+
+      } catch (error) {
+        console.error('Error:', error);
+        container.innerHTML = `
+          <div class="error">
+            <strong>⚠️ Gagal memuat data</strong><br>
+            ${error.message || 'Periksa koneksi internet'}
+          </div>
+        `;
+        
+        document.getElementById('pemasukan').innerText = 'Rp 0';
+        document.getElementById('pengeluaran').innerText = 'Rp 0';
+        document.getElementById('saldo').innerText = 'Rp 0';
+      }
+    }
+
+    /* =============================
+       FUNGSI FILTER BULAN
+    ============================== */
+    function updateMonthFilter() {
+      selectedMonth = getMonthRange(currentDate);
+      
+      document.getElementById('currentMonth').textContent = selectedMonth.display;
+      
+      const now = new Date();
+      const prevBtn = document.getElementById('prevMonth');
+      const nextBtn = document.getElementById('nextMonth');
+      
+      const nextMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+      nextBtn.disabled = nextMonth > now;
+      
+      loadData();
+    }
+
+    function initMonthFilter() {
+      currentDate = new Date();
+      
+      document.getElementById('prevMonth').addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        updateMonthFilter();
+      });
+      
+      document.getElementById('nextMonth').addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        updateMonthFilter();
+      });
+      
+      updateMonthFilter();
+    }
+
+    /* =============================
+       INISIALISASI
+    ============================== */
+    document.addEventListener('DOMContentLoaded', () => {
+      initMonthFilter();
+    });
+  </script>
+</body>
+</html>
